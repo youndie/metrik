@@ -56,7 +56,8 @@ Kotlin/Native нет `staticFiles`. Посылка верна, вывод ока
 
 **Грабля, которая ломается молча:** `index.html` не появляется сам. Compose-дистрибутив — это
 `composeApp.js` и `.wasm`, грузить их некому. Оболочка лежит в
-`composeApp/src/wasmJsMain/resources/index.html`.
+`composeApp/src/wasmJsMain/resources/index.html`. До `composeApp.js` она подключает `webkit-tail-call-fix.js` — обход бага
+WebKit 329421, из-за которого Safari и все браузеры iOS 27.2.x рисуют белую страницу; убрать после iOS 27.3.
 
 У модуля есть второй таргет — **desktop-jvm** (`./gradlew :composeApp:run`). Он не деплоится и
 существует только ради скорости цикла: wasm-сборка идёт минуты, а UI отлаживается одинаково.
