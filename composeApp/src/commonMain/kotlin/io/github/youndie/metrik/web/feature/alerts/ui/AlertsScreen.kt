@@ -880,11 +880,10 @@ private fun ThresholdCard(
                 fg,
                 dim,
                 Modifier.weight(1f),
-                integer = true,
             )
             ThresholdInputField("MIN COUNT", minCountText, {
                 minCountText = it
-            }, fieldBg, fg, dim, Modifier.weight(1f), integer = true)
+            }, fieldBg, fg, dim, Modifier.weight(1f))
         }
 
         if (shownError != null) {
@@ -935,7 +934,6 @@ private fun ThresholdInputField(
     foreground: Color,
     labelColor: Color,
     modifier: Modifier = Modifier,
-    integer: Boolean = false,
 ) {
     Column(
         modifier.clip(RoundedCornerShape(16.dp)).background(background).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -954,7 +952,10 @@ private fun ThresholdInputField(
                 ),
             keyboardOptions =
                 KeyboardOptions(
-                    keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal,
+                    // `Decimal` и для целых полей: `Number` веб-Compose переводит в `inputmode="number"`,
+                    // которого в HTML нет, и Safari на iOS открывал буквенную клавиатуру. Лишнюю
+                    // точку в целом поле ловит проверка при сохранении.
+                    keyboardType = KeyboardType.Decimal,
                 ),
             cursorBrush = SolidColor(foreground),
             modifier = Modifier.fillMaxWidth(),
