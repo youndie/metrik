@@ -7,13 +7,13 @@ import io.github.youndie.metrik.api.isFiring
 import io.github.youndie.metrik.web.core.domain.NoParams
 import io.github.youndie.metrik.web.core.domain.REFRESH_MS
 import io.github.youndie.metrik.web.core.domain.TimeSource
+import io.github.youndie.metrik.web.core.ui.repeatEvery
+import io.github.youndie.metrik.web.core.ui.withLoops
 import io.github.youndie.metrik.web.feature.alerts.domain.GetActiveAlertsUseCase
 import io.github.youndie.metrik.web.feature.services.domain.GetServicesUseCase
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * Состояние оболочки приложения: то, что видно на любом маршруте — список сервисов в рельсе,
@@ -44,23 +44,13 @@ class AppShellViewModel(
     private val timeSource: TimeSource,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AppShellUiState(nowMs = timeSource.nowMs()))
-    val uiState = _uiState.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            while (true) {
-                refresh()
-                delay(REFRESH_MS)
-            }
-        }
-        // Секундный тик — только ради надписи «обновлено N назад»: данные он не запрашивает.
-        viewModelScope.launch {
-            while (true) {
-                _uiState.update { it.copy(nowMs = timeSource.nowMs()) }
-                delay(1000)
-            }
-        }
-    }
+    private val loads = repeatEvery(REFRESH_MS) { refresh() }
+
+    // Секундный тик — только ради надписи «обновлено N назад»: данные он не запрашивает.
+    private val ticks = repeatEvery(1000) { _uiState.update { it.copy(nowMs = timeSource.nowMs()) } }
+
+    val uiState: StateFlow<AppShellUiState> = _uiState.withLoops(viewModelScope, loads, ticks)
 
     private suspend fun refresh() {
         // Рельсу нужен «живой» срез, а не выбранный на «Обзоре» диапазон: период не передаём —
