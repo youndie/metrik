@@ -10,6 +10,8 @@ import io.github.youndie.metrik.api.isFiring
 import io.github.youndie.metrik.web.core.domain.NoParams
 import io.github.youndie.metrik.web.core.domain.REFRESH_MS
 import io.github.youndie.metrik.web.core.domain.TimeSource
+import io.github.youndie.metrik.web.core.ui.repeatEvery
+import io.github.youndie.metrik.web.core.ui.withLoops
 import io.github.youndie.metrik.web.feature.alerts.domain.GetActiveAlertsUseCase
 import io.github.youndie.metrik.web.feature.alerts.domain.GetAlertDeliveryUseCase
 import io.github.youndie.metrik.web.feature.alerts.domain.GetAlertHistoryUseCase
@@ -20,9 +22,8 @@ import io.github.youndie.metrik.web.feature.alerts.domain.UnmuteAlertRuleUseCase
 import io.github.youndie.metrik.web.feature.alerts.domain.UpdateAlertRuleUseCase
 import io.github.youndie.metrik.web.feature.services.domain.GetServicesUseCase
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -115,28 +116,17 @@ class AlertsViewModel(
     private val getAlertDelivery: GetAlertDeliveryUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AlertsUiState(nowMs = timeSource.nowMs()))
-    val uiState = _uiState.asStateFlow()
+
+    private val loads = repeatEvery(REFRESH_MS) { refresh() }
+    private val ticks = repeatEvery(1000) { _uiState.update { it.copy(nowMs = timeSource.nowMs()) } }
+
+    val uiState: StateFlow<AlertsUiState> = _uiState.withLoops(viewModelScope, loads, ticks)
 
     private val _events = Channel<AlertsUiEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
     /** Имя сервиса → id: `AlertView` знает только имя, а мутации адресуются по id. */
     private var serviceIdByName: Map<String, Long> = emptyMap()
-
-    init {
-        viewModelScope.launch {
-            while (true) {
-                refresh()
-                delay(REFRESH_MS)
-            }
-        }
-        viewModelScope.launch {
-            while (true) {
-                _uiState.update { it.copy(nowMs = timeSource.nowMs()) }
-                delay(1000)
-            }
-        }
-    }
 
     fun onAction(action: AlertsUiAction) {
         when (action) {

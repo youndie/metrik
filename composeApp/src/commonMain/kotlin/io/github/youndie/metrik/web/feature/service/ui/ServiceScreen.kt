@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -145,11 +146,14 @@ fun ServiceScreen(
     // Экран сервиса один, а сервис на нём меняется: из рельса переходят вбок, с одного на другой.
     LaunchedEffect(serviceId) { viewModel.onAction(ServiceUiAction.Open(serviceId)) }
 
-    LaunchedEffect(Unit) {
+    // Колбэк — через rememberUpdatedState: эффект переживает рекомпозиции, и пойманная напрямую
+    // лямбда осталась бы той, что пришла в первую.
+    val back by rememberUpdatedState(onBack)
+    LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 // Сервиса больше нет — показывать его экран нечестно, уходим назад.
-                ServiceUiEvent.Deleted -> onBack()
+                ServiceUiEvent.Deleted -> back()
             }
         }
     }

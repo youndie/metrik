@@ -72,7 +72,7 @@ fun AlertsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var lastError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is AlertsUiEvent.ShowError -> lastError = event.message

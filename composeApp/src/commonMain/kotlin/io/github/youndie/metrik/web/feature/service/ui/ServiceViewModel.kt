@@ -10,6 +10,8 @@ import io.github.youndie.metrik.api.TimeSeries
 import io.github.youndie.metrik.web.core.domain.REFRESH_MS
 import io.github.youndie.metrik.web.core.domain.Range
 import io.github.youndie.metrik.web.core.domain.TimeSource
+import io.github.youndie.metrik.web.core.ui.repeatEvery
+import io.github.youndie.metrik.web.core.ui.withLoops
 import io.github.youndie.metrik.web.feature.service.domain.GetRoutesUseCase
 import io.github.youndie.metrik.web.feature.service.domain.GetSlowRequestsUseCase
 import io.github.youndie.metrik.web.feature.service.domain.GetSystemPointsUseCase
@@ -17,11 +19,14 @@ import io.github.youndie.metrik.web.feature.service.domain.GetTimeSeriesUseCase
 import io.github.youndie.metrik.web.feature.services.domain.DeleteServiceUseCase
 import io.github.youndie.metrik.web.feature.services.domain.GetServicesUseCase
 import io.github.youndie.metrik.web.ui.TimeWindow
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -105,21 +110,32 @@ class ServiceViewModel(
     private val timeSource: TimeSource,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ServiceUiState(nowMs = timeSource.nowMs()))
-    val uiState = _uiState.asStateFlow()
+
+    /** Сервис удалён: опрашивать нечего, его запросы отвечали бы 404. */
+    private val deleted = MutableStateFlow(false)
+
+    /**
+     * Опрос перезапускается сменой сервиса или диапазона (`collectLatest` отменяет идущий запрос) и
+     * встаёт, пока сервис не выбран или уже удалён.
+     */
+    private val loads =
+        flow<Nothing> {
+            combine(
+                _uiState,
+                deleted,
+            ) { state, gone -> state.serviceId?.takeUnless { gone }?.let { it to state.range } }
+                .distinctUntilChanged()
+                .collectLatest { key ->
+                    if (key != null) repeatEvery(REFRESH_MS) { refresh(key.second) }.collect()
+                }
+        }
+
+    private val ticks = repeatEvery(1000) { _uiState.update { it.copy(nowMs = timeSource.nowMs()) } }
+
+    val uiState: StateFlow<ServiceUiState> = _uiState.withLoops(viewModelScope, loads, ticks)
 
     private val _events = Channel<ServiceUiEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
-
-    private var loadJob: Job? = null
-
-    init {
-        viewModelScope.launch {
-            while (true) {
-                _uiState.update { it.copy(nowMs = timeSource.nowMs()) }
-                delay(1000)
-            }
-        }
-    }
 
     fun onAction(action: ServiceUiAction) {
         when (action) {
@@ -129,7 +145,6 @@ class ServiceViewModel(
                 _uiState.update {
                     ServiceUiState(serviceId = action.serviceId, tab = it.tab, range = it.range, nowMs = it.nowMs)
                 }
-                restartPolling()
             }
 
             is ServiceUiAction.SelectTab -> {
@@ -139,7 +154,6 @@ class ServiceViewModel(
             is ServiceUiAction.SelectRange -> {
                 if (action.range == _uiState.value.range) return
                 _uiState.update { it.copy(range = action.range, loaded = false) }
-                restartPolling()
             }
 
             ServiceUiAction.RequestDelete -> {
@@ -163,7 +177,7 @@ class ServiceViewModel(
             deleteService(DeleteServiceUseCase.Params(serviceId))
                 .onSuccess {
                     // Опрос останавливаем сразу: сервиса больше нет, и его запросы будут отвечать 404.
-                    loadJob?.cancel()
+                    deleted.value = true
                     _events.send(ServiceUiEvent.Deleted)
                 }.onFailure { cause ->
                     _uiState.update {
@@ -175,17 +189,6 @@ class ServiceViewModel(
                     }
                 }
         }
-    }
-
-    private fun restartPolling() {
-        loadJob?.cancel()
-        loadJob =
-            viewModelScope.launch {
-                while (true) {
-                    refresh(_uiState.value.range)
-                    delay(REFRESH_MS)
-                }
-            }
     }
 
     private suspend fun refresh(range: Range) {
