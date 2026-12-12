@@ -1,13 +1,5 @@
 package io.github.youndie.metrik.cli
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.curl.Curl
-import io.ktor.client.request.header
-import io.ktor.http.HttpHeaders
-import io.modelcontextprotocol.kotlin.sdk.client.Client
-import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
-import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.github.youndie.metrik.api.AlertRuleView
 import io.github.youndie.metrik.api.AlertView
 import io.github.youndie.metrik.api.DeployMarker
@@ -16,6 +8,14 @@ import io.github.youndie.metrik.api.RouteRow
 import io.github.youndie.metrik.api.ServiceSummary
 import io.github.youndie.metrik.api.TimeSeries
 import io.github.youndie.metrik.wire.MetrikJson
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.curl.Curl
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
+import io.modelcontextprotocol.kotlin.sdk.client.Client
+import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
+import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 
 /**
  * The client's whole conversation with metrik.
@@ -50,7 +50,8 @@ class MetrikClient(
     }
 
     suspend fun close() {
-        runCatching { client.close() }
+        // A session that fails to close must not keep the HTTP client open behind it.
+        val _ = runCatching { client.close() }
         http.close()
     }
 

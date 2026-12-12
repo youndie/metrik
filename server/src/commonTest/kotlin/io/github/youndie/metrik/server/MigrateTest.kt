@@ -41,8 +41,8 @@ class MigrateTest {
             val db = database.db
             val head = db.scalar("PRAGMA user_version;")
 
-            db.execute("DROP TABLE agent_windows;").getOrThrow()
-            db.execute("PRAGMA user_version = ${head - 1};").getOrThrow()
+            val _ = db.execute("DROP TABLE agent_windows;").getOrThrow()
+            val _ = db.execute("PRAGMA user_version = ${head - 1};").getOrThrow()
 
             // When
             db.migrateDb()

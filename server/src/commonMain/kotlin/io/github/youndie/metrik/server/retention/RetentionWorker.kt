@@ -151,26 +151,27 @@ class RetentionWorker(
                     max = maxOf(max, row.get("max_ms").asLong())
                 }
 
-                db
-                    .execute(
-                        Statement
-                            .create(
-                                """
-                                INSERT OR REPLACE INTO route_rollups
-                                    (service_id, granularity, bucket_start, method, route, status, count, sum_ms, max_ms, buckets)
-                                VALUES (:service, :g, :bucket, :method, :route, :status, :count, :sum, :max, :buckets)
-                                """.trimIndent(),
-                            ).bind("service", key.serviceId)
-                            .bind("g", granularity)
-                            .bind("bucket", key.bucketStart)
-                            .bind("method", key.method)
-                            .bind("route", key.route)
-                            .bind("status", key.status)
-                            .bind("count", count)
-                            .bind("sum", sum)
-                            .bind("max", max)
-                            .bind("buckets", MetrikJson.encodeToString(histogram.toSparse())),
-                    ).getOrThrow()
+                val _ =
+                    db
+                        .execute(
+                            Statement
+                                .create(
+                                    """
+                                    INSERT OR REPLACE INTO route_rollups
+                                        (service_id, granularity, bucket_start, method, route, status, count, sum_ms, max_ms, buckets)
+                                    VALUES (:service, :g, :bucket, :method, :route, :status, :count, :sum, :max, :buckets)
+                                    """.trimIndent(),
+                                ).bind("service", key.serviceId)
+                                .bind("g", granularity)
+                                .bind("bucket", key.bucketStart)
+                                .bind("method", key.method)
+                                .bind("route", key.route)
+                                .bind("status", key.status)
+                                .bind("count", count)
+                                .bind("sum", sum)
+                                .bind("max", max)
+                                .bind("buckets", MetrikJson.encodeToString(histogram.toSparse())),
+                        ).getOrThrow()
             }
     }
 
@@ -189,14 +190,14 @@ class RetentionWorker(
         // и ничего не сообщает.
         delete("DELETE FROM instances WHERE last_seen < :t", now - instanceRetentionMs)
 
-        db.execute("PRAGMA incremental_vacuum;").getOrThrow()
+        val _ = db.execute("PRAGMA incremental_vacuum;").getOrThrow()
     }
 
     private suspend fun delete(
         sql: String,
         threshold: Long,
     ) {
-        db.execute(Statement.create(sql).bind("t", threshold)).getOrThrow()
+        val _ = db.execute(Statement.create(sql).bind("t", threshold)).getOrThrow()
     }
 
     private suspend fun currentlyActive(): Boolean = kotlin.coroutines.coroutineContext.isActive

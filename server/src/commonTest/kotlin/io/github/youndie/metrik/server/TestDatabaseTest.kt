@@ -24,7 +24,7 @@ class TestDatabaseTest {
         runTest {
             // Given
             val database = TestDatabase("fixture")
-            database.db.execute("select 1").getOrThrow()
+            val _ = database.db.execute("select 1").getOrThrow()
             assertTrue(database.db.poolSize() > 0, "пул не поднялся, проверять нечего")
 
             // When

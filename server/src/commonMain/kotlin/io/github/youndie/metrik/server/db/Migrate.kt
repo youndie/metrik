@@ -188,7 +188,7 @@ suspend fun ISQLite.migrateDb() {
     if (current >= allMigrations.size) return
 
     for (version in (current + 1)..allMigrations.size) {
-        allMigrations[version - 1].forEach { statement -> execute(statement).getOrThrow() }
-        execute("PRAGMA user_version = $version;").getOrThrow()
+        allMigrations[version - 1].forEach { statement -> val _ = execute(statement).getOrThrow() }
+        val _ = execute("PRAGMA user_version = $version;").getOrThrow()
     }
 }

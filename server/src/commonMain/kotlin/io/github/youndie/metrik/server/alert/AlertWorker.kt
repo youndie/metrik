@@ -155,20 +155,21 @@ class AlertWorker(
                 "🟢 $serviceName — ${verdict.ruleId} recovered (lasted $minutes min)"
             }
 
-        db
-            .execute(
-                Statement
-                    .create(
-                        """
-                        INSERT INTO alert_history (service_id, rule_id, state, at, detail)
-                        VALUES (:id, :rule, :state, :at, :detail)
-                        """.trimIndent(),
-                    ).bind("id", serviceId)
-                    .bind("rule", verdict.ruleId)
-                    .bind("state", if (firing) ALERT_STATE_FIRING else ALERT_STATE_OK)
-                    .bind("at", nowMs())
-                    .bind("detail", verdict.detail),
-            ).getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO alert_history (service_id, rule_id, state, at, detail)
+                            VALUES (:id, :rule, :state, :at, :detail)
+                            """.trimIndent(),
+                        ).bind("id", serviceId)
+                        .bind("rule", verdict.ruleId)
+                        .bind("state", if (firing) ALERT_STATE_FIRING else ALERT_STATE_OK)
+                        .bind("at", nowMs())
+                        .bind("detail", verdict.detail),
+                ).getOrThrow()
 
         val rule = admin.rules(serviceId).firstOrNull { it.ruleId == verdict.ruleId }
 
@@ -227,28 +228,29 @@ class AlertWorker(
         breaches: Int,
         recoveries: Int,
     ) {
-        db
-            .execute(
-                Statement
-                    .create(
-                        """
-                        INSERT INTO alert_states (service_id, rule_id, state, since, last_notified_at, breaches, recoveries)
-                        VALUES (:id, :rule, :state, :since, :notified, :breaches, :recoveries)
-                        ON CONFLICT(service_id, rule_id) DO UPDATE SET
-                            state = excluded.state,
-                            since = excluded.since,
-                            last_notified_at = excluded.last_notified_at,
-                            breaches = excluded.breaches,
-                            recoveries = excluded.recoveries
-                        """.trimIndent(),
-                    ).bind("id", serviceId)
-                    .bind("rule", ruleId)
-                    .bind("state", state)
-                    .bind("since", since)
-                    .bind("notified", lastNotifiedAt)
-                    .bind("breaches", breaches)
-                    .bind("recoveries", recoveries),
-            ).getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO alert_states (service_id, rule_id, state, since, last_notified_at, breaches, recoveries)
+                            VALUES (:id, :rule, :state, :since, :notified, :breaches, :recoveries)
+                            ON CONFLICT(service_id, rule_id) DO UPDATE SET
+                                state = excluded.state,
+                                since = excluded.since,
+                                last_notified_at = excluded.last_notified_at,
+                                breaches = excluded.breaches,
+                                recoveries = excluded.recoveries
+                            """.trimIndent(),
+                        ).bind("id", serviceId)
+                        .bind("rule", ruleId)
+                        .bind("state", state)
+                        .bind("since", since)
+                        .bind("notified", lastNotifiedAt)
+                        .bind("breaches", breaches)
+                        .bind("recoveries", recoveries),
+                ).getOrThrow()
     }
 
     /**

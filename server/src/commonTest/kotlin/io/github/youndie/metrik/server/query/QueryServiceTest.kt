@@ -103,19 +103,20 @@ class QueryServiceTest {
         ruleId: String,
         state: String,
     ) {
-        db
-            .execute(
-                Statement
-                    .create(
-                        """
-                        INSERT INTO alert_states (service_id, rule_id, state, since)
-                        VALUES (:id, :rule, :state, :since)
-                        """.trimIndent(),
-                    ).bind("id", serviceId)
-                    .bind("rule", ruleId)
-                    .bind("state", state)
-                    .bind("since", now),
-            ).getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO alert_states (service_id, rule_id, state, since)
+                            VALUES (:id, :rule, :state, :since)
+                            """.trimIndent(),
+                        ).bind("id", serviceId)
+                        .bind("rule", ruleId)
+                        .bind("state", state)
+                        .bind("since", now),
+                ).getOrThrow()
     }
 
     @Test

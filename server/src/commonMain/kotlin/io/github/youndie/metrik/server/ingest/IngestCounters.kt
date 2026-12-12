@@ -3,7 +3,7 @@ package io.github.youndie.metrik.server.ingest
 import kotlinx.serialization.Serializable
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.fetchAndIncrement
+import kotlin.concurrent.atomics.plusAssign
 
 /**
  * Внутренние счётчики приёма.
@@ -23,26 +23,28 @@ class IngestCounters {
     private val missedWindows = AtomicInt(0)
 
     fun record(result: IngestResult): IngestResult {
-        when (result) {
-            IngestResult.ACCEPTED -> accepted
-            IngestResult.DUPLICATE -> duplicate
-            IngestResult.MALFORMED -> malformed
-            IngestResult.UNKNOWN_VERSION -> unknownVersion
-            IngestResult.BAD_KEY -> badKey
-            IngestResult.CLOCK_SKEW -> clockSkew
-        }.fetchAndIncrement()
+        val counter =
+            when (result) {
+                IngestResult.ACCEPTED -> accepted
+                IngestResult.DUPLICATE -> duplicate
+                IngestResult.MALFORMED -> malformed
+                IngestResult.UNKNOWN_VERSION -> unknownVersion
+                IngestResult.BAD_KEY -> badKey
+                IngestResult.CLOCK_SKEW -> clockSkew
+            }
+        counter += 1
 
         return result
     }
 
     /** Пакет, на котором приём упал с исключением: тоже потеря, тоже должна быть видна. */
     fun recordFailure() {
-        failed.fetchAndIncrement()
+        failed += 1
     }
 
     /** Дырка в номерах окон инстанса: окна, которые не долетели вовсе. */
     fun recordMissedWindows(count: Int) {
-        repeat(count.coerceAtLeast(0)) { missedWindows.fetchAndIncrement() }
+        missedWindows += count.coerceAtLeast(0)
     }
 
     fun snapshot(): IngestStats =
