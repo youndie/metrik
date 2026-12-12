@@ -57,7 +57,7 @@ public class UdpSender(
     )
     override fun close() {
         closeSocket()
-        runCatching { selector.close() }
+        val _ = runCatching { selector.close() }
     }
 
     // Имя разрешается здесь, а не в конструкторе: сокет пересоздаётся после ошибки, и переехавший
@@ -70,7 +70,7 @@ public class UdpSender(
         "вызывается в том числе из catch: отказ закрытия не должен вытеснить ошибку, ради которой сюда пришли",
     )
     private fun closeSocket() {
-        runCatching { socket?.close() }
+        val _ = runCatching { socket?.close() }
         socket = null
     }
 }

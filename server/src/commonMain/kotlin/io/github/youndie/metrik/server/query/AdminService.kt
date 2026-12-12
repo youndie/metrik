@@ -55,31 +55,33 @@ class AdminService(
     ) {
         require(ruleId in AlertRuleIds.all) { "unknown rule: $ruleId" }
 
-        db
-            .execute(
-                Statement
-                    .create(
-                        """
-                        INSERT INTO alert_mutes (service_id, rule_id, until) VALUES (:id, :rule, :until)
-                        ON CONFLICT(service_id, rule_id) DO UPDATE SET until = excluded.until
-                        """.trimIndent(),
-                    ).bind("id", serviceId)
-                    .bind("rule", ruleId)
-                    .bind("until", untilMs),
-            ).getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO alert_mutes (service_id, rule_id, until) VALUES (:id, :rule, :until)
+                            ON CONFLICT(service_id, rule_id) DO UPDATE SET until = excluded.until
+                            """.trimIndent(),
+                        ).bind("id", serviceId)
+                        .bind("rule", ruleId)
+                        .bind("until", untilMs),
+                ).getOrThrow()
     }
 
     suspend fun unmute(
         serviceId: Long,
         ruleId: String,
     ) {
-        db
-            .execute(
-                Statement
-                    .create("DELETE FROM alert_mutes WHERE service_id = :id AND rule_id = :rule")
-                    .bind("id", serviceId)
-                    .bind("rule", ruleId),
-            ).getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement
+                        .create("DELETE FROM alert_mutes WHERE service_id = :id AND rule_id = :rule")
+                        .bind("id", serviceId)
+                        .bind("rule", ruleId),
+                ).getOrThrow()
     }
 
     /** Правила сервиса: дефолты инсталляции, перекрытые переопределениями. */
@@ -123,37 +125,39 @@ class AdminService(
     ) {
         require(rule.ruleId in AlertRuleIds.all) { "unknown rule: ${rule.ruleId}" }
 
-        db
-            .execute(
-                Statement
-                    .create(
-                        """
-                        INSERT INTO alert_rules (service_id, rule_id, threshold, min_count, windows, enabled, telegram_chat_id)
-                        VALUES (:id, :rule, :threshold, :minCount, :windows, :enabled, :chat)
-                        ON CONFLICT(IFNULL(service_id, -1), rule_id) DO UPDATE SET
-                            threshold = excluded.threshold,
-                            min_count = excluded.min_count,
-                            windows = excluded.windows,
-                            enabled = excluded.enabled,
-                            telegram_chat_id = excluded.telegram_chat_id
-                        """.trimIndent(),
-                    ).bind("id", serviceId)
-                    .bind("rule", rule.ruleId)
-                    .bind("threshold", rule.threshold)
-                    .bind("minCount", rule.minCount)
-                    .bind("windows", rule.windows)
-                    .bind("enabled", if (rule.enabled) 1 else 0)
-                    .bind("chat", rule.telegramChatId),
-            ).getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO alert_rules (service_id, rule_id, threshold, min_count, windows, enabled, telegram_chat_id)
+                            VALUES (:id, :rule, :threshold, :minCount, :windows, :enabled, :chat)
+                            ON CONFLICT(IFNULL(service_id, -1), rule_id) DO UPDATE SET
+                                threshold = excluded.threshold,
+                                min_count = excluded.min_count,
+                                windows = excluded.windows,
+                                enabled = excluded.enabled,
+                                telegram_chat_id = excluded.telegram_chat_id
+                            """.trimIndent(),
+                        ).bind("id", serviceId)
+                        .bind("rule", rule.ruleId)
+                        .bind("threshold", rule.threshold)
+                        .bind("minCount", rule.minCount)
+                        .bind("windows", rule.windows)
+                        .bind("enabled", if (rule.enabled) 1 else 0)
+                        .bind("chat", rule.telegramChatId),
+                ).getOrThrow()
     }
 
     /** Удаляет сервис со всеми его данными: каскад описан внешними ключами схемы. */
     suspend fun deleteService(serviceId: Long) {
-        db.execute("PRAGMA foreign_keys = ON;").getOrThrow()
-        db
-            .execute(
-                Statement.create("DELETE FROM window_receipts WHERE service_id = :id").bind("id", serviceId),
-            ).getOrThrow()
-        db.execute(Statement.create("DELETE FROM services WHERE id = :id").bind("id", serviceId)).getOrThrow()
+        val _ = db.execute("PRAGMA foreign_keys = ON;").getOrThrow()
+        val _ =
+            db
+                .execute(
+                    Statement.create("DELETE FROM window_receipts WHERE service_id = :id").bind("id", serviceId),
+                ).getOrThrow()
+        val _ = db.execute(Statement.create("DELETE FROM services WHERE id = :id").bind("id", serviceId)).getOrThrow()
     }
 }

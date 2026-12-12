@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.fetchAndIncrement
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -236,7 +236,7 @@ public class MetrikAgent(
         durationMs: Long,
     ) {
         val sample = Sample(method, route, status, durationMs, nowMs())
-        if (inbox.trySend(sample).isFailure) counters.droppedCounter.fetchAndIncrement()
+        if (inbox.trySend(sample).isFailure) counters.droppedCounter += 1
     }
 
     /**
@@ -254,7 +254,7 @@ public class MetrikAgent(
 
         try {
             while (currentScopeIsActive()) {
-                counters.loopCounter.fetchAndIncrement()
+                counters.loopCounter += 1
 
                 val deadline = windowStart + config.windowMs
                 val remaining = deadline - nowMs()
@@ -270,7 +270,7 @@ public class MetrikAgent(
                 delay(minOf(remaining, POLL_INTERVAL_MS))
             }
         } finally {
-            counters.exitCounter.fetchAndIncrement()
+            counters.exitCounter += 1
         }
     }
 
@@ -284,7 +284,7 @@ public class MetrikAgent(
     private suspend fun currentScopeIsActive(): Boolean = currentCoroutineContext().isActive
 
     private suspend fun flush(windowStart: Long) {
-        counters.windowCounter.fetchAndIncrement()
+        counters.windowCounter += 1
 
         // Забираем всё, что успело прийти между последним опросом и границей окна: иначе замер
         // уехал бы в следующее окно, хотя запрос завершился в этом.
@@ -318,14 +318,14 @@ public class MetrikAgent(
                 slow = data.slow,
             )
 
-        if (split.oversized > 0) counters.oversizedCounter.fetchAndIncrement()
+        if (split.oversized > 0) counters.oversizedCounter += 1
 
         split.packets.forEach { packet ->
             try {
                 sender.send(packet)
             } catch (cause: Throwable) {
                 if (cause is kotlinx.coroutines.CancellationException) throw cause
-                counters.sendFailureCounter.fetchAndIncrement()
+                counters.sendFailureCounter += 1
             }
         }
     }

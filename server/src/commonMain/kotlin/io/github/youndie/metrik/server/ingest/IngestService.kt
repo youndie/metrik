@@ -92,12 +92,13 @@ class IngestService(
         now: Long,
     ): Long {
         // Регистрации сервисов нет: ключ один на инсталляцию, имя и есть идентификатор.
-        execute(
-            Statement
-                .create("INSERT OR IGNORE INTO services (name, created_at) VALUES (:name, :now)")
-                .bind("name", name)
-                .bind("now", now),
-        ).getOrThrow()
+        val _ =
+            execute(
+                Statement
+                    .create("INSERT OR IGNORE INTO services (name, created_at) VALUES (:name, :now)")
+                    .bind("name", name)
+                    .bind("now", now),
+            ).getOrThrow()
 
         return rows(Statement.create("SELECT id FROM services WHERE name = :name").bind("name", name))
             .first()
@@ -111,17 +112,18 @@ class IngestService(
         now: Long,
         skewed: Boolean,
     ): Long {
-        execute(
-            Statement
-                .create(
-                    """
-                    INSERT OR IGNORE INTO instances (service_id, instance_key, last_seen, clock_skew)
-                    VALUES (:serviceId, :key, :now, 0)
-                    """.trimIndent(),
-                ).bind("serviceId", serviceId)
-                .bind("key", frame.instance)
-                .bind("now", now),
-        ).getOrThrow()
+        val _ =
+            execute(
+                Statement
+                    .create(
+                        """
+                        INSERT OR IGNORE INTO instances (service_id, instance_key, last_seen, clock_skew)
+                        VALUES (:serviceId, :key, :now, 0)
+                        """.trimIndent(),
+                    ).bind("serviceId", serviceId)
+                    .bind("key", frame.instance)
+                    .bind("now", now),
+            ).getOrThrow()
 
         val row =
             rows(
@@ -145,38 +147,40 @@ class IngestService(
             counters.recordMissedWindows((frame.windowSeq - previousSeq - 1).toInt())
         }
 
-        execute(
-            Statement
-                .create(
-                    """
-                    UPDATE instances
-                    SET last_seen = :now,
-                        release = COALESCE(:release, release),
-                        last_window_seq = :seq,
-                        clock_skew = :skew
-                    WHERE id = :id
-                    """.trimIndent(),
-                ).bind("now", now)
-                .bind("release", frame.release)
-                .bind("seq", frame.windowSeq)
-                .bind("skew", if (skewed) 1 else 0)
-                .bind("id", instanceId),
-        ).getOrThrow()
-
-        val release = frame.release
-        if (release != null && release != previousRelease) {
+        val _ =
             execute(
                 Statement
                     .create(
                         """
-                        INSERT INTO deploys (service_id, instance_id, release, first_seen)
-                        VALUES (:serviceId, :instanceId, :release, :now)
+                        UPDATE instances
+                        SET last_seen = :now,
+                            release = COALESCE(:release, release),
+                            last_window_seq = :seq,
+                            clock_skew = :skew
+                        WHERE id = :id
                         """.trimIndent(),
-                    ).bind("serviceId", serviceId)
-                    .bind("instanceId", instanceId)
-                    .bind("release", release)
-                    .bind("now", now),
+                    ).bind("now", now)
+                    .bind("release", frame.release)
+                    .bind("seq", frame.windowSeq)
+                    .bind("skew", if (skewed) 1 else 0)
+                    .bind("id", instanceId),
             ).getOrThrow()
+
+        val release = frame.release
+        if (release != null && release != previousRelease) {
+            val _ =
+                execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO deploys (service_id, instance_id, release, first_seen)
+                            VALUES (:serviceId, :instanceId, :release, :now)
+                            """.trimIndent(),
+                        ).bind("serviceId", serviceId)
+                        .bind("instanceId", instanceId)
+                        .bind("release", release)
+                        .bind("now", now),
+                ).getOrThrow()
         }
 
         return instanceId
@@ -205,21 +209,22 @@ class IngestService(
 
         if (seen) return false
 
-        execute(
-            Statement
-                .create(
-                    """
-                    INSERT INTO window_receipts
-                        (service_id, instance_id, window_start, packet_index, packet_count, received_at)
-                    VALUES (:serviceId, :instanceId, :window, :index, :count, :now)
-                    """.trimIndent(),
-                ).bind("serviceId", serviceId)
-                .bind("instanceId", instanceId)
-                .bind("window", frame.windowStart)
-                .bind("index", frame.packetIndex)
-                .bind("count", frame.packetCount)
-                .bind("now", nowMs()),
-        ).getOrThrow()
+        val _ =
+            execute(
+                Statement
+                    .create(
+                        """
+                        INSERT INTO window_receipts
+                            (service_id, instance_id, window_start, packet_index, packet_count, received_at)
+                        VALUES (:serviceId, :instanceId, :window, :index, :count, :now)
+                        """.trimIndent(),
+                    ).bind("serviceId", serviceId)
+                    .bind("instanceId", instanceId)
+                    .bind("window", frame.windowStart)
+                    .bind("index", frame.packetIndex)
+                    .bind("count", frame.packetCount)
+                    .bind("now", nowMs()),
+            ).getOrThrow()
 
         return true
     }
@@ -257,44 +262,46 @@ class IngestService(
         val encodedBuckets = MetrikJson.encodeToString(mergedBuckets.toSparse())
 
         if (existing == null) {
-            execute(
-                Statement
-                    .create(
-                        """
-                        INSERT INTO route_windows
-                            (service_id, window_start, method, route, status, count, sum_ms, max_ms, buckets)
-                        VALUES (:serviceId, :window, :method, :route, :status, :count, :sum, :max, :buckets)
-                        """.trimIndent(),
-                    ).bind("serviceId", serviceId)
-                    .bind("window", windowStart)
-                    .bind("method", series.method)
-                    .bind("route", series.route)
-                    .bind("status", series.status)
-                    .bind("count", series.count)
-                    .bind("sum", series.sumMs)
-                    .bind("max", series.maxMs)
-                    .bind("buckets", encodedBuckets),
-            ).getOrThrow()
+            val _ =
+                execute(
+                    Statement
+                        .create(
+                            """
+                            INSERT INTO route_windows
+                                (service_id, window_start, method, route, status, count, sum_ms, max_ms, buckets)
+                            VALUES (:serviceId, :window, :method, :route, :status, :count, :sum, :max, :buckets)
+                            """.trimIndent(),
+                        ).bind("serviceId", serviceId)
+                        .bind("window", windowStart)
+                        .bind("method", series.method)
+                        .bind("route", series.route)
+                        .bind("status", series.status)
+                        .bind("count", series.count)
+                        .bind("sum", series.sumMs)
+                        .bind("max", series.maxMs)
+                        .bind("buckets", encodedBuckets),
+                ).getOrThrow()
         } else {
-            execute(
-                Statement
-                    .create(
-                        """
-                        UPDATE route_windows
-                        SET count = :count, sum_ms = :sum, max_ms = :max, buckets = :buckets
-                        WHERE service_id = :serviceId AND window_start = :window
-                          AND method = :method AND route = :route AND status = :status
-                        """.trimIndent(),
-                    ).bind("count", existing.get("count").asLong() + series.count)
-                    .bind("sum", existing.get("sum_ms").asLong() + series.sumMs)
-                    .bind("max", maxOf(existing.get("max_ms").asLong(), series.maxMs.toLong()))
-                    .bind("buckets", encodedBuckets)
-                    .bind("serviceId", serviceId)
-                    .bind("window", windowStart)
-                    .bind("method", series.method)
-                    .bind("route", series.route)
-                    .bind("status", series.status),
-            ).getOrThrow()
+            val _ =
+                execute(
+                    Statement
+                        .create(
+                            """
+                            UPDATE route_windows
+                            SET count = :count, sum_ms = :sum, max_ms = :max, buckets = :buckets
+                            WHERE service_id = :serviceId AND window_start = :window
+                              AND method = :method AND route = :route AND status = :status
+                            """.trimIndent(),
+                        ).bind("count", existing.get("count").asLong() + series.count)
+                        .bind("sum", existing.get("sum_ms").asLong() + series.sumMs)
+                        .bind("max", maxOf(existing.get("max_ms").asLong(), series.maxMs.toLong()))
+                        .bind("buckets", encodedBuckets)
+                        .bind("serviceId", serviceId)
+                        .bind("window", windowStart)
+                        .bind("method", series.method)
+                        .bind("route", series.route)
+                        .bind("status", series.status),
+                ).getOrThrow()
         }
     }
 
@@ -303,25 +310,26 @@ class IngestService(
         windowStart: Long,
         snapshot: SystemSnapshot,
     ) {
-        execute(
-            Statement
-                .create(
-                    """
-                    INSERT OR REPLACE INTO system_windows
-                        (instance_id, window_start, heap_used, heap_max, cpu_permille, threads, uptime, gc_count, gc_ms, runtime)
-                    VALUES (:instanceId, :window, :heapUsed, :heapMax, :cpu, :threads, :uptime, :gcCount, :gcMs, :runtime)
-                    """.trimIndent(),
-                ).bind("instanceId", instanceId)
-                .bind("window", windowStart)
-                .bind("heapUsed", snapshot.heapUsedBytes)
-                .bind("heapMax", snapshot.heapMaxBytes)
-                .bind("cpu", snapshot.cpuPermille)
-                .bind("threads", snapshot.threads)
-                .bind("uptime", snapshot.uptimeSeconds)
-                .bind("gcCount", snapshot.gc?.collections)
-                .bind("gcMs", snapshot.gc?.totalMs)
-                .bind("runtime", snapshot.runtime),
-        ).getOrThrow()
+        val _ =
+            execute(
+                Statement
+                    .create(
+                        """
+                        INSERT OR REPLACE INTO system_windows
+                            (instance_id, window_start, heap_used, heap_max, cpu_permille, threads, uptime, gc_count, gc_ms, runtime)
+                        VALUES (:instanceId, :window, :heapUsed, :heapMax, :cpu, :threads, :uptime, :gcCount, :gcMs, :runtime)
+                        """.trimIndent(),
+                    ).bind("instanceId", instanceId)
+                    .bind("window", windowStart)
+                    .bind("heapUsed", snapshot.heapUsedBytes)
+                    .bind("heapMax", snapshot.heapMaxBytes)
+                    .bind("cpu", snapshot.cpuPermille)
+                    .bind("threads", snapshot.threads)
+                    .bind("uptime", snapshot.uptimeSeconds)
+                    .bind("gcCount", snapshot.gc?.collections)
+                    .bind("gcMs", snapshot.gc?.totalMs)
+                    .bind("runtime", snapshot.runtime),
+            ).getOrThrow()
     }
 
     /**
@@ -335,39 +343,41 @@ class IngestService(
         windowStart: Long,
         losses: AgentSnapshot,
     ) {
-        execute(
-            Statement
-                .create(
-                    """
-                    INSERT OR REPLACE INTO agent_windows
-                        (instance_id, window_start, dropped, send_failures, oversized)
-                    VALUES (:instanceId, :window, :dropped, :sendFailures, :oversized)
-                    """.trimIndent(),
-                ).bind("instanceId", instanceId)
-                .bind("window", windowStart)
-                .bind("dropped", losses.dropped)
-                .bind("sendFailures", losses.sendFailures)
-                .bind("oversized", losses.oversized),
-        ).getOrThrow()
+        val _ =
+            execute(
+                Statement
+                    .create(
+                        """
+                        INSERT OR REPLACE INTO agent_windows
+                            (instance_id, window_start, dropped, send_failures, oversized)
+                        VALUES (:instanceId, :window, :dropped, :sendFailures, :oversized)
+                        """.trimIndent(),
+                    ).bind("instanceId", instanceId)
+                    .bind("window", windowStart)
+                    .bind("dropped", losses.dropped)
+                    .bind("sendFailures", losses.sendFailures)
+                    .bind("oversized", losses.oversized),
+            ).getOrThrow()
     }
 
     private suspend fun TransactionContext.writeSlow(
         serviceId: Long,
         sample: SlowSample,
     ) {
-        execute(
-            Statement
-                .create(
-                    """
-                    INSERT INTO slow_samples (service_id, method, route, status, duration_ms, ts)
-                    VALUES (:serviceId, :method, :route, :status, :duration, :ts)
-                    """.trimIndent(),
-                ).bind("serviceId", serviceId)
-                .bind("method", sample.method)
-                .bind("route", sample.route)
-                .bind("status", sample.status)
-                .bind("duration", sample.durationMs)
-                .bind("ts", sample.timestamp),
-        ).getOrThrow()
+        val _ =
+            execute(
+                Statement
+                    .create(
+                        """
+                        INSERT INTO slow_samples (service_id, method, route, status, duration_ms, ts)
+                        VALUES (:serviceId, :method, :route, :status, :duration, :ts)
+                        """.trimIndent(),
+                    ).bind("serviceId", serviceId)
+                    .bind("method", sample.method)
+                    .bind("route", sample.route)
+                    .bind("status", sample.status)
+                    .bind("duration", sample.durationMs)
+                    .bind("ts", sample.timestamp),
+            ).getOrThrow()
     }
 }
