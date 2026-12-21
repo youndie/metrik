@@ -53,6 +53,20 @@
 
 **Бэклог** — [../BACKLOG.md](../BACKLOG.md), задачи `M-NN` по вехам M0…M10.
 
+## Мутационное тестирование
+
+`server`, `shared` и `agent` применяют конвенцию sborka `io.github.youndie.sborka.mutation`. Она
+подключает [kaputt](https://github.com/youndie/kaputt) и держит его версию. Пока `mutationTest` не
+назван в командной строке, ничего не инструментируется. Когда назван, мутанты получают только строки,
+изменённые с `origin/main`, и каждый мутант гоняет только достающие до него тесты:
+
+```bash
+./gradlew :server:mutationTest -Pmutation.targets=jvm                          # строки, изменённые с origin/main
+./gradlew :server:mutationTest -Pmutation.targets=jvm -Pmutation.since=<sha>~1 # повтор фикса
+```
+
+Выжившие первого прогона — в M-136 ([BACKLOG.md](../BACKLOG.md)).
+
 ## Соглашения
 
 - `id` в frontmatter = имя файла.
